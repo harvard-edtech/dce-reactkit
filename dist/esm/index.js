@@ -1697,8 +1697,8 @@ const CheckboxButton = (props) => {
             : faSquare);
     }
     // Create the button
-    return (React__default.createElement("button", { type: "button", id: id, title: title, className: `CheckboxButton-status-${checked ? 'checked' : 'unchecked'} ${dashed ? 'CheckboxButton-dashed ' : ''}btn btn-${checked ? checkedVariant : uncheckedVariant}${checked ? ' selected' : ''}${small ? ' btn-sm' : ''} m-0${noMarginOnRight ? '' : ' me-1'} ${className !== null && className !== void 0 ? className : ''}`, "aria-label": `${ariaLabel}${checked ? ': currently checked' : ''}`, onClick: () => {
-            onChanged(!checked);
+    return (React__default.createElement("button", { type: "button", id: id, title: title, className: `CheckboxButton-status-${checked ? 'checked' : 'unchecked'} ${dashed ? 'CheckboxButton-dashed ' : ''}btn btn-${checked ? checkedVariant : uncheckedVariant}${checked ? ' selected' : ''}${small ? ' btn-sm' : ''} m-0${noMarginOnRight ? '' : ' me-1'} ${className !== null && className !== void 0 ? className : ''}`, "aria-label": `${ariaLabel}${checked ? ': currently checked' : ''}`, onClick: (event) => {
+            onChanged(!checked, event);
         } },
         React__default.createElement("div", { className: "d-flex align-items-center" },
             React__default.createElement("div", null,
@@ -2772,6 +2772,9 @@ const NestableItemList = (props) => {
     const [state, dispatch] = useReducer(reducer$a, initialState);
     // Destructure common state
     const { childExpanded, } = state;
+    // Index of the item the user last clicked, so a shift-click can change
+    // every item between it and the one clicked next
+    const lastClickedIndex = useRef(undefined);
     /*------------------------------------------------------------------------*/
     /* ------------------------- Component Functions ------------------------ */
     /*------------------------------------------------------------------------*/
@@ -2850,17 +2853,40 @@ const NestableItemList = (props) => {
     /*------------------------------------------------------------------------*/
     /* ------------------------------- Render ------------------------------- */
     /*------------------------------------------------------------------------*/
-    return (React__default.createElement("div", null, items.map((item) => {
+    return (React__default.createElement("div", null, items.map((item, index) => {
         var _a;
         // Human-readable label for accessibility. Prefer the explicit
         // ariaLabel, then fall back to the name if it is a plain string
         const accessibleName = ((_a = item.ariaLabel) !== null && _a !== void 0 ? _a : (typeof item.name === 'string' ? item.name : ''));
         // Checkbox and Text
-        const checkbox = (React__default.createElement(CheckboxButton, { className: `NestableItemList-CheckboxButton-${item.id}`, text: item.name, checked: item.isGroup ? allChecked(item.children) : item.checked, dashed: item.isGroup ? !noneChecked(item.children) : false, onChanged: (checked) => {
+        const checkbox = (React__default.createElement(CheckboxButton, { className: `NestableItemList-CheckboxButton-${item.id}`, text: item.name, checked: item.isGroup ? allChecked(item.children) : item.checked, dashed: item.isGroup ? !noneChecked(item.children) : false, onChanged: (checked, event) => {
+                const anchorIndex = lastClickedIndex.current;
+                lastClickedIndex.current = index;
+                // Shift-click: give every item between the last one clicked
+                // and this one the same state
+                if (event.shiftKey
+                    && anchorIndex !== undefined
+                    && anchorIndex !== index
+                    && anchorIndex < items.length) {
+                    const start = Math.min(anchorIndex, index);
+                    const end = Math.max(anchorIndex, index);
+                    onChanged(items.map((candidate, candidateIndex) => {
+                        if (candidateIndex < start || candidateIndex > end) {
+                            return candidate;
+                        }
+                        return changeChecked(true, checked, [candidate])[0];
+                    }));
+                    return;
+                }
                 onChanged(changeChecked(item.id, checked, items));
             }, ariaLabel: `Select ${accessibleName}`, checkedVariant: Variant$1.Light, uncheckedVariant: Variant$1.Light }));
         return (React__default.createElement("div", { key: item.id },
-            React__default.createElement("div", { className: "NestableItemList-item d-flex align-items-center" },
+            React__default.createElement("div", { className: "NestableItemList-item d-flex align-items-center", onMouseDown: (event) => {
+                    // Don't select the text between the items on a shift-click
+                    if (event.shiftKey) {
+                        event.preventDefault();
+                    }
+                } },
                 React__default.createElement("span", { className: "NestableItemList-dropdown-button-container", style: {
                         minWidth: '2rem',
                     } }, item.isGroup && (React__default.createElement("button", { className: `NestableItemList-dropdown-button NestableItemList-dropdown-button-${item.id}`, style: {
@@ -2950,8 +2976,8 @@ const ItemPicker = (props) => {
             React__default.createElement("div", { className: "d-flex justify-content-end" },
                 React__default.createElement("div", { className: "me-2", style: { fontSize: '1.2rem' } }, "Select"),
                 React__default.createElement("div", { className: "btn-group", role: "group" },
-                    React__default.createElement("button", { type: "button", style: { borderRight: '0.1rem solid white' }, "aria-label": "Select all contexts", className: "btn btn-secondary py-0", onClick: handleSelectAll }, "All"),
-                    React__default.createElement("button", { type: "button", "aria-label": "Deselect all contexts", className: "btn btn-secondary py-0", onClick: handleDeselectAll }, "None")))))
+                    React__default.createElement("button", { type: "button", style: { borderRight: '0.1rem solid white' }, "aria-label": `Select all ${title}`, className: "btn btn-secondary py-0", onClick: handleSelectAll }, "All"),
+                    React__default.createElement("button", { type: "button", "aria-label": `Deselect all ${title}`, className: "btn btn-secondary py-0", onClick: handleDeselectAll }, "None")))))
         : undefined);
     // Main UI
     return (React__default.createElement(TabBox, { title: title, noBottomMargin: noBottomMargin, topRightChildren: selectAllOrNone },
